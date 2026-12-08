@@ -6,15 +6,18 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
+import { useLanguage } from "./language";
 
-const navigation = [
-  ["Studio", "#about-us"],
-  ["Services", "#distribution"],
-  ["Highlights", "#highlights"],
-  ["Contact", "#contact"],
-];
+const headerCopy = {
+  en: { links: ["Studio", "Services", "Highlights", "Contact"], home: "Sera Records home", main: "Main navigation", mobile: "Mobile navigation", submit: "Submit a demo", menu: "Menu", close: "Close", language: "Site language" },
+  id: { links: ["Studio", "Layanan", "Pilihan", "Kontak"], home: "Beranda Sera Records", main: "Navigasi utama", mobile: "Navigasi seluler", submit: "Kirim demo", menu: "Menu", close: "Tutup", language: "Bahasa situs" },
+};
+const sections = ["#about-us", "#distribution", "#highlights", "#contact"];
 
 export function SiteHeader() {
+  const { language, setLanguage } = useLanguage();
+  const t = headerCopy[language];
+  const navigation = sections.map((href, index) => [t.links[index], href]);
   const [open, setOpen] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
   const reduceMotion = useReducedMotion();
@@ -27,24 +30,30 @@ export function SiteHeader() {
       }
     }}>
       <div className="shell header-inner">
-        <Link className="wordmark" href="/" aria-label="Sera Records home">SERA<span>RECORDS</span></Link>
-        <nav className="desktop-nav" aria-label="Main navigation">
+        <Link className="wordmark" href="/" aria-label={t.home}>SERA<span>RECORDS</span></Link>
+        <nav className="desktop-nav" aria-label={t.main}>
           {navigation.map(([label, href]) => <a href={href} key={href}>{label}</a>)}
         </nav>
-        <a className="button button-outline header-cta" href="#submit">Submit a demo <span aria-hidden="true">↗</span></a>
-        <button className="menu-toggle" ref={toggle} type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls={open ? "mobile-navigation" : undefined}>{open ? "Close" : "Menu"} <span aria-hidden="true">{open ? "×" : "+"}</span></button>
+        <div className="header-actions">
+          <div className="language-switch" role="group" aria-label={t.language}>
+            <button type="button" lang="id" aria-label="ID · Bahasa Indonesia" aria-pressed={language === "id"} onClick={() => setLanguage("id")}>ID</button>
+            <button type="button" lang="en" aria-label="EN · English" aria-pressed={language === "en"} onClick={() => setLanguage("en")}>EN</button>
+          </div>
+          <a className="button button-outline header-cta" href="#submit">{t.submit} <span aria-hidden="true">↗</span></a>
+          <button className="menu-toggle" ref={toggle} type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls={open ? "mobile-navigation" : undefined}>{open ? t.close : t.menu} <span aria-hidden="true">{open ? "×" : "+"}</span></button>
+        </div>
       </div>
       <AnimatePresence>
         {open && <motion.nav
           id="mobile-navigation"
           className="mobile-nav shell"
-          aria-label="Mobile navigation"
+          aria-label={t.mobile}
           initial={{ opacity: 0, y: reduceMotion ? 0 : -10 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: reduceMotion ? 0 : -10 }}
           transition={{ duration: reduceMotion ? 0 : 0.2 }}
         >
-          {[...navigation, ["Submit a demo", "#submit"]].map(([label, href]) => <a key={href} href={href} onClick={() => {
+          {[...navigation, [t.submit, "#submit"]].map(([label, href]) => <a key={href} href={href} onClick={() => {
             setOpen(false);
             const section = document.querySelector<HTMLElement>(href);
             section?.setAttribute("tabindex", "-1");
@@ -57,6 +66,7 @@ export function SiteHeader() {
 }
 
 export function StudioMotion() {
+  const { language } = useLanguage();
   useEffect(() => {
     gsap.registerPlugin(ScrollTrigger);
     const media = gsap.matchMedia();
@@ -84,11 +94,22 @@ export function StudioMotion() {
     return () => media.revert();
   }, []);
 
+  useEffect(() => {
+    ScrollTrigger.refresh();
+  }, [language]);
+
   return null;
 }
 
+const formCopy = {
+  en: { artist: "Artist name", email: "Email", track: "Track link", message: "Tell us about your project", draft: "Open email draft", download: "Download demo brief", invalid: "Enter your name, an HTTP or HTTPS track link, and a message.", send: "Send the prepared message from your email app.", ready: "Your demo brief is ready to share as a text file.", subject: "Sera Records demo", artistField: "Artist", trackField: "Track" },
+  id: { artist: "Nama artis", email: "Email", track: "Tautan lagu", message: "Ceritakan proyek Anda", draft: "Buka draf email", download: "Unduh ringkasan demo", invalid: "Masukkan nama, tautan lagu HTTP atau HTTPS, dan pesan.", send: "Kirim draf pesan dari aplikasi email Anda.", ready: "Ringkasan demo siap dibagikan sebagai berkas teks.", subject: "Demo untuk Sera Records", artistField: "Artis", trackField: "Lagu" },
+};
+
 export function DemoForm({ contactEmail }: { contactEmail?: string }) {
-  const [status, setStatus] = useState("");
+  const { language } = useLanguage();
+  const t = formCopy[language];
+  const [status, setStatus] = useState<"invalid" | "send" | "ready">();
 
   function prepareDemo(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -99,15 +120,15 @@ export function DemoForm({ contactEmail }: { contactEmail?: string }) {
     const message = String(data.get("message")).trim();
 
     if (!name || !message || !/^https?:\/\//i.test(track)) {
-      setStatus("Enter your name, an HTTP or HTTPS track link, and a message.");
+      setStatus("invalid");
       return;
     }
 
-    const subject = `Sera Records demo — ${name}`;
-    const body = `Artist: ${name}\nEmail: ${email}\nTrack: ${track}\n\n${message}`;
+    const subject = `${t.subject} — ${name}`;
+    const body = `${t.artistField}: ${name}\n${t.email}: ${email}\n${t.trackField}: ${track}\n\n${message}`;
     if (contactEmail) {
       window.location.href = `mailto:${contactEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-      setStatus("Send the prepared message from your email app.");
+      setStatus("send");
       return;
     }
 
@@ -117,19 +138,19 @@ export function DemoForm({ contactEmail }: { contactEmail?: string }) {
     download.download = "sera-records-demo.txt";
     download.click();
     window.setTimeout(() => URL.revokeObjectURL(file), 1000);
-    setStatus("Your demo brief is ready to share as a text file.");
+    setStatus("ready");
   }
 
   return (
     <form className="demo-form" id="share-demo" onSubmit={prepareDemo} data-reveal>
       <div className="form-row">
-        <label>Artist name <input name="name" autoComplete="name" required maxLength={100} /></label>
-        <label>Email <input name="email" type="email" autoComplete="email" required maxLength={180} /></label>
+        <label>{t.artist} <input name="name" autoComplete="name" required maxLength={100} /></label>
+        <label>{t.email} <input name="email" type="email" autoComplete="email" required maxLength={180} /></label>
       </div>
-      <label>Track link <input name="track" type="url" placeholder="https://" required maxLength={500} /></label>
-      <label>Tell us about your project <textarea name="message" required rows={4} maxLength={1200} /></label>
-      <button className="button button-dark" type="submit">{contactEmail ? "Open email draft" : "Download demo brief"} <span aria-hidden="true">↗</span></button>
-      <p role="status" className="form-status">{status}</p>
+      <label>{t.track} <input name="track" type="url" placeholder="https://" required maxLength={500} /></label>
+      <label>{t.message} <textarea name="message" required rows={4} maxLength={1200} /></label>
+      <button className="button button-dark" type="submit">{contactEmail ? t.draft : t.download} <span aria-hidden="true">↗</span></button>
+      <p role="status" className="form-status">{status && t[status]}</p>
     </form>
   );
 }
